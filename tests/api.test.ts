@@ -107,10 +107,21 @@ describe("tracker API", () => {
     expect(d.sessions[0].roles).toEqual({ timer: cohort.participants[1].id });
   });
 
+  it("saves a manual dashboard order, and new programs go to the top", async () => {
+    const before = (await call("GET", "/programs")).body as { id: number }[];
+    const reversed = before.map((p) => p.id).reverse();
+    const after = (await call("PUT", "/programs/order", { ids: reversed })).body as { id: number }[];
+    expect(after.map((p) => p.id)).toEqual(reversed);
+    const created = (await call("POST", "/programs", { type: "cohort", name: "Newest" })).body as ProgramDetail;
+    const list = (await call("GET", "/programs")).body as { id: number }[];
+    expect(list[0].id).toBe(created.program.id);
+    await expect(call("PUT", "/programs/order", { ids: [1, 1] })).rejects.toThrow(/ids/);
+  });
+
   it("lists programs with registered counts and exports everything", async () => {
     const list = (await call("GET", "/programs")).body as { name: string; registered_count: number }[];
     expect(list.find((p) => p.name === "Spring Cohort")?.registered_count).toBe(2); // Amara deleted; Leo + X remain
     const all = (await call("GET", "/export")).body as ProgramDetail[];
-    expect(all.length).toBe(3);
+    expect(all.length).toBe(4);
   });
 });

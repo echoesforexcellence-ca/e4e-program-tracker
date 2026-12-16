@@ -193,20 +193,35 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
           (SELECT count(*)::int FROM participants p
              WHERE p.program_id = programs.id AND p.status = 'registered') AS registered_count
         FROM programs
-        ORDER BY start_date DESC NULLS FIRST, id DESC`;
+        ORDER BY sort_order NULLS FIRST, start_date DESC NULLS FIRST, id DESC`;
       return ok(rows);
     }
     if (method === "POST") {
       const f = programFields(body);
       const [row] = await sql<{ id: number }>`
-        INSERT INTO programs (type, name, location, start_date, end_date, e4e_lead, session_count, notes)
+        INSERT INTO programs (type, name, location, start_date, end_date, e4e_lead, session_count, notes, sort_order)
         VALUES (${f.type}, ${f.name}, ${f.location}, ${f.start_date}::date, ${f.end_date}::date,
-                ${f.e4e_lead}, ${f.session_count}, ${f.notes})
+                ${f.e4e_lead}, ${f.session_count}, ${f.notes},
+                (SELECT COALESCE(MIN(sort_order), 1) - 1 FROM programs))
         RETURNING id`;
       await syncSessions(sql, row.id, f.session_count);
       await syncWorkshopDate(sql, row.id, f.type, f.start_date);
       return ok(await getProgramDetail(sql, row.id), 201);
     }
+  }
+
+  // PUT /programs/order  { ids: [3, 1, 2] }  — saves the dashboard order
+  if (resource === "programs" && rawId === "order" && method === "PUT") {
+    const ids = body.ids;
+    if (!Array.isArray(ids) || ids.some((x) => !Number.isInteger(x) || x <= 0) || new Set(ids).size !== ids.length) {
+      throw new HttpError(400, "ids must be a list of program ids");
+    }
+    await sql`
+      UPDATE programs p SET sort_order = o.pos
+      FROM (SELECT (value)::int AS id, ordinality::int AS pos
+            FROM jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) WITH ORDINALITY) o
+      WHERE p.id = o.id`;
+    return handleApi(sql, "GET", "/programs", {});
   }
 
   if (resource === "programs" && rawId && !sub) {
@@ -336,7 +351,8 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
 
   // ----- full export -----
   if (resource === "export" && method === "GET") {
-    const programs = await sql<{ id: number }>`SELECT id FROM programs ORDER BY start_date NULLS LAST, id`;
+    const programs = await sql<{ id: number }>`
+      SELECT id FROM programs ORDER BY sort_order NULLS FIRST, start_date DESC NULLS FIRST, id DESC`;
     const all = [];
     for (const p of programs) all.push(await getProgramDetail(sql, p.id));
     return ok(all);

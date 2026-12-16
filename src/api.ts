@@ -28,6 +28,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   listPrograms: () => request<ProgramSummary[]>("GET", "/programs"),
+  reorderPrograms: (ids: number[]) => request<ProgramSummary[]>("PUT", "/programs/order", { ids }),
   getProgram: (id: number) => request<ProgramDetail>("GET", `/programs/${id}`),
   createProgram: (p: Record<string, unknown>) => request<ProgramDetail>("POST", "/programs", p),
   updateProgram: (id: number, p: Record<string, unknown>) => request<ProgramDetail>("PUT", `/programs/${id}`, p),
