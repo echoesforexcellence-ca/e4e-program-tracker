@@ -1,11 +1,15 @@
 :root {
-  --bg: #f6f7f9;
+  --bg: #f7f5f0;
   --card: #ffffff;
   --text: #1d2330;
   --muted: #667085;
   --border: #d9dde5;
-  --accent: #5b3cc4;
-  --accent-soft: #efeafd;
+  /* E4E brand: deep midnight + gold (from the Echoes for Excellence logo) */
+  --brand-dark: #0b0118;
+  --gold: #e6a527;
+  --gold-hover: #f0b847;
+  --accent: #8a5c00;        /* darker gold for text and links on white (readable contrast) */
+  --accent-soft: #fcf3df;
   --present: #1f8a4c;
   --absent: #c0392b;
   --excused: #b7791f;
@@ -20,8 +24,11 @@ h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
 h3 { margin: 0.3rem 0; }
 a { color: var(--accent); }
 .app main { max-width: 1150px; margin: 0 auto; padding: 1rem; }
-.topbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 1rem; background: var(--card); border-bottom: 1px solid var(--border); }
-.brand { font-weight: 700; text-decoration: none; color: var(--text); }
+.topbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 1rem; background: var(--brand-dark); color: #f3e6c8; border-bottom: 3px solid var(--gold); }
+.topbar .muted { color: #c9b98f; }
+.topbar button.link { color: var(--gold); }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; text-decoration: none; color: var(--gold); letter-spacing: 0.02em; }
+.brand img { width: 44px; height: 44px; border-radius: 8px; }
 .spacer { flex: 1; }
 .muted { color: var(--muted); }
 .small { font-size: 0.875rem; }
@@ -32,7 +39,8 @@ a { color: var(--accent); }
 button { font: inherit; padding: 0.45rem 0.9rem; border-radius: 6px; border: 1px solid var(--border); background: var(--card); cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: default; }
-button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+button.primary { background: var(--gold); color: var(--brand-dark); border-color: var(--gold); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--gold-hover); border-color: var(--gold-hover); }
 button.danger { color: var(--absent); }
 button.link { border: none; background: none; color: var(--accent); padding: 0.2rem 0.4rem; }
 button.link.danger { color: var(--absent); }
@@ -55,7 +63,7 @@ label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem
 
 .filters, .session-picker, .export-bar { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 1rem; }
 .chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.75rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); text-decoration: none; color: var(--text); font-size: 0.875rem; }
-.chip.active { background: var(--accent); border-color: var(--accent); color: white; }
+.chip.active { background: var(--brand-dark); border-color: var(--brand-dark); color: var(--gold); }
 .chip.static button { border: none; padding: 0 0.2rem; background: none; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.4rem; min-height: 1.8rem; }
 .name-list .row { display: flex; gap: 0.4rem; }
@@ -69,12 +77,12 @@ label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem
 
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; flex-wrap: wrap; }
 .tabs a { padding: 0.55rem 0.9rem; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; }
-.tabs a.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs a.active { color: var(--brand-dark); border-bottom: 3px solid var(--gold); font-weight: 600; }
 
 .table-wrap { overflow-x: auto; margin-bottom: 1.5rem; }
 .table { width: 100%; border-collapse: collapse; background: var(--card); font-size: 0.9rem; }
 .table th, .table td { border-bottom: 1px solid var(--border); padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
-.table th { background: #fafbfc; font-weight: 600; }
+.table th { background: #faf6ec; font-weight: 600; }
 .table tr.dim td { color: var(--muted); }
 .row-actions { white-space: nowrap; text-align: right; }
 .grid td.cell, .grid thead th:not(:first-child), .grid tfoot th:not(:first-child) { text-align: center; }
@@ -101,10 +109,14 @@ label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem
 .seg button.on.excused { background: var(--excused); border-color: var(--excused); }
 .specify { flex-basis: 100%; }
 
-.auth-card { max-width: 380px; margin: 10vh auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+.auth-page { min-height: 100vh; background: var(--brand-dark); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.auth-card { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--border); border-top: 4px solid var(--gold); border-radius: 12px; padding: 1.5rem; }
+.auth-logo { display: block; width: 140px; height: 140px; margin: -0.5rem auto 0.5rem; border-radius: 12px; }
+.auth-card h1 { text-align: center; font-size: 1.3rem; }
 .auth-card form { display: flex; flex-direction: column; gap: 0.8rem; margin-bottom: 0.5rem; }
 
 .print-only { display: none; }
+.print-logo { width: 70px; height: 70px; float: right; border-radius: 8px; }
 
 @media (max-width: 820px) {
   .session-layout, .form-grid, .two-col { grid-template-columns: 1fr; }
@@ -118,4 +130,5 @@ label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem
   .app main { max-width: none; padding: 0; }
   .table { font-size: 10pt; }
   .table-wrap { overflow: visible; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

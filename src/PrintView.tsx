@@ -9,6 +9,7 @@ export function PrintView({ detail, stats }: { detail: ProgramDetail; stats: Ret
   const registered = detail.participants.filter((p) => p.status === "registered");
   return (
     <div className="print-only">
+      <img className="print-logo" src="/e4e-logo.png" alt="" />
       <h1>{program.name}</h1>
       <p>
         {PROGRAM_TYPE_LABELS[program.type]} · {dateRange(program.start_date, program.end_date)}

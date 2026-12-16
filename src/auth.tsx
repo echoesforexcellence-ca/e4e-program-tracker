@@ -70,7 +70,7 @@ export function AuthGate({ children }: { children: (email: string, signOut: () =
   };
 
   if (mode.kind === "in") return <>{children(mode.email, signOut)}</>;
-  if (mode.kind === "loading") return <div className="auth-card">Loading…</div>;
+  if (mode.kind === "loading") return <div className="auth-page"><div className="auth-card">Loading…</div></div>;
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -113,7 +113,9 @@ export function AuthGate({ children }: { children: (email: string, signOut: () =
   }[mode.kind];
 
   return (
+    <div className="auth-page">
     <div className="auth-card">
+      <img className="auth-logo" src="/e4e-logo.png" alt="Echoes for Excellence logo" />
       <h1>E4E Program Tracker</h1>
       <h2>{title}</h2>
       {info && <p className="notice">{info}</p>}
@@ -149,6 +151,7 @@ export function AuthGate({ children }: { children: (email: string, signOut: () =
         <button className="link" onClick={() => setMode({ kind: "login" })}>Back to sign in</button>
       )}
       <p className="muted small">Access is by invitation only.</p>
+    </div>
     </div>
   );
 }

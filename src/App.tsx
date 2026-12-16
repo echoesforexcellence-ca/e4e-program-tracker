@@ -10,7 +10,10 @@ export function App() {
       {(email, signOut) => (
         <div className="app">
           <header className="topbar no-print">
-            <a href="#/" className="brand">E4E Program Tracker</a>
+            <a href="#/" className="brand">
+              <img src="/e4e-logo.png" alt="Echoes for Excellence logo" />
+              <span>E4E Program Tracker</span>
+            </a>
             <span className="spacer" />
             <span className="muted small">{email}</span>
             <button className="link" onClick={signOut}>Sign out</button>
