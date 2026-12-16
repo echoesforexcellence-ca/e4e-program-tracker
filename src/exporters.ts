@@ -22,6 +22,13 @@ function programRow(d: ProgramDetail) {
     "E4E lead": p.e4e_lead,
     Sessions: p.session_count,
     Registered: d.participants.filter((x) => x.status === "registered").length,
+    "Grant provider": p.grant_provider,
+    "Grant amount": p.grant_amount ?? "",
+    "Grant funds received": p.grant_received ?? "",
+    "Grant outstanding":
+      p.grant_amount !== null && p.grant_received !== null ? Math.max(0, p.grant_amount - p.grant_received) : "",
+    "Grant end date": p.grant_end_date ?? "",
+    "Final report due": p.grant_report_due ?? "",
     Notes: p.notes,
   };
 }

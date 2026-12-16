@@ -56,6 +56,14 @@ function email(body: Body, key: string, label: string): string {
   return v;
 }
 
+function money(body: Body, key: string, label: string): number | null {
+  const v = body[key];
+  if (v === undefined || v === null || v === "") return null;
+  const n = typeof v === "number" ? v : Number(String(v).replace(/[$,\s]/g, ""));
+  if (!Number.isFinite(n) || n < 0 || n >= 1e10) throw new HttpError(400, `${label} must be a dollar amount`);
+  return Math.round(n * 100) / 100;
+}
+
 function oneOf<T extends string>(body: Body, key: string, allowed: T[], fallback?: T): T {
   const v = body[key] ?? fallback;
   if (typeof v !== "string" || !allowed.includes(v as T)) {
@@ -94,7 +102,9 @@ function sessionCountFor(type: ProgramType, body: Body): number {
 
 const PROGRAM_COLS = (sql: SQL) => sql.raw(
   `id, type, name, location, start_date::text AS start_date, end_date::text AS end_date,
-   e4e_lead, session_count, notes`,
+   e4e_lead, session_count, notes, grant_provider, grant_amount::float8 AS grant_amount,
+   grant_received::float8 AS grant_received, grant_end_date::text AS grant_end_date,
+   grant_report_due::text AS grant_report_due`,
 );
 const PARTICIPANT_COLS = (sql: SQL) => sql.raw(
   `id, program_id, first_name, last_initial, status, registered_on::text AS registered_on,
@@ -156,6 +166,11 @@ function programFields(body: Body) {
     e4e_lead: text(body, "e4e_lead"),
     session_count: sessionCountFor(type, body),
     notes: text(body, "notes", 2000),
+    grant_provider: text(body, "grant_provider"),
+    grant_amount: money(body, "grant_amount", "Grant amount"),
+    grant_received: money(body, "grant_received", "Grant funds received"),
+    grant_end_date: date(body, "grant_end_date"),
+    grant_report_due: date(body, "grant_report_due"),
   };
 }
 
@@ -206,9 +221,12 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
     if (method === "POST") {
       const f = programFields(body);
       const [row] = await sql<{ id: number }>`
-        INSERT INTO programs (type, name, location, start_date, end_date, e4e_lead, session_count, notes, sort_order)
+        INSERT INTO programs (type, name, location, start_date, end_date, e4e_lead, session_count, notes,
+                              grant_provider, grant_amount, grant_received, grant_end_date, grant_report_due, sort_order)
         VALUES (${f.type}, ${f.name}, ${f.location}, ${f.start_date}::date, ${f.end_date}::date,
                 ${f.e4e_lead}, ${f.session_count}, ${f.notes},
+                ${f.grant_provider}, ${f.grant_amount}::numeric, ${f.grant_received}::numeric,
+                ${f.grant_end_date}::date, ${f.grant_report_due}::date,
                 (SELECT COALESCE(MIN(sort_order), 1) - 1 FROM programs))
         RETURNING id`;
       await syncSessions(sql, row.id, f.session_count);
@@ -239,7 +257,10 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
       const updated = await sql`
         UPDATE programs SET type = ${f.type}, name = ${f.name}, location = ${f.location},
           start_date = ${f.start_date}::date, end_date = ${f.end_date}::date, e4e_lead = ${f.e4e_lead},
-          session_count = ${f.session_count}, notes = ${f.notes}, updated_at = NOW()
+          session_count = ${f.session_count}, notes = ${f.notes},
+          grant_provider = ${f.grant_provider}, grant_amount = ${f.grant_amount}::numeric,
+          grant_received = ${f.grant_received}::numeric, grant_end_date = ${f.grant_end_date}::date,
+          grant_report_due = ${f.grant_report_due}::date, updated_at = NOW()
         WHERE id = ${programId} RETURNING id`;
       if (updated.length === 0) throw new HttpError(404, "Program not found");
       await syncSessions(sql, programId, f.session_count);

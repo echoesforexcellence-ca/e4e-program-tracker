@@ -29,6 +29,11 @@ export function ProgramForm({
       e4e_lead: f.get("e4e_lead"),
       session_count: isCohort ? Number(f.get("session_count")) : 1,
       notes: f.get("notes"),
+      grant_provider: f.get("grant_provider"),
+      grant_amount: f.get("grant_amount") || null,
+      grant_received: f.get("grant_received") || null,
+      grant_end_date: f.get("grant_end_date") || null,
+      grant_report_due: f.get("grant_report_due") || null,
     };
     if (initial && isCohort && Number(values.session_count) < initial.session_count) {
       const ok = window.confirm(
@@ -91,6 +96,29 @@ export function ProgramForm({
           </select>
         </label>
       )}
+      <fieldset className="span-2 grant-fields">
+        <legend>Grant</legend>
+        <label>
+          Grant provider
+          <input name="grant_provider" defaultValue={initial?.grant_provider} />
+        </label>
+        <label>
+          Grant amount ($)
+          <input name="grant_amount" inputMode="decimal" defaultValue={initial?.grant_amount ?? ""} placeholder="0.00" />
+        </label>
+        <label>
+          Grant funds received ($)
+          <input name="grant_received" inputMode="decimal" defaultValue={initial?.grant_received ?? ""} placeholder="0.00" />
+        </label>
+        <label>
+          Grant end date
+          <input name="grant_end_date" type="date" defaultValue={initial?.grant_end_date ?? ""} />
+        </label>
+        <label>
+          Final report due
+          <input name="grant_report_due" type="date" defaultValue={initial?.grant_report_due ?? ""} />
+        </label>
+      </fieldset>
       <label className="span-2">
         Notes
         <textarea name="notes" rows={2} defaultValue={initial?.notes} />

@@ -38,6 +38,21 @@ describe("tracker API", () => {
     expect(cohort.sessions.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
+  it("stores grant details and parses dollar amounts", async () => {
+    const res = await call("PUT", `/programs/${cohort.program.id}`, {
+      ...cohort.program, grant_provider: "City Youth Fund", grant_amount: "$12,500.50",
+      grant_received: 6000, grant_end_date: "2027-06-30", grant_report_due: "2027-07-31",
+    });
+    const p = (res.body as ProgramDetail).program;
+    expect(p).toMatchObject({
+      grant_provider: "City Youth Fund", grant_amount: 12500.5, grant_received: 6000,
+      grant_end_date: "2027-06-30", grant_report_due: "2027-07-31",
+    });
+    cohort = res.body as ProgramDetail;
+    await expect(call("PUT", `/programs/${cohort.program.id}`, { ...cohort.program, grant_amount: "lots" }))
+      .rejects.toThrow(/dollar/);
+  });
+
   it("creates a workshop with one session on its date", async () => {
     const res = await call("POST", "/programs", {
       type: "girls_workshop", name: "Girls Workshop", start_date: "2027-05-02", session_count: 8,

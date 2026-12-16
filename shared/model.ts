@@ -42,6 +42,11 @@ export interface Program {
   e4e_lead: string;
   session_count: number;
   notes: string;
+  grant_provider: string;
+  grant_amount: number | null;
+  grant_received: number | null;
+  grant_end_date: string | null;
+  grant_report_due: string | null;
 }
 
 export interface ProgramSummary extends Program {

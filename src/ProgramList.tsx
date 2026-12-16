@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { go } from "./router";
-import { dateRange } from "./format";
+import { dateRange, reportDueLabel } from "./format";
 import { ProgramForm } from "./ProgramForm";
 import { PROGRAM_TYPE_LABELS, type ProgramSummary, type ProgramType } from "../shared/model";
 
@@ -180,6 +180,11 @@ export function ProgramList() {
               {p.registered_count} registered
               {p.type === "cohort" ? ` · ${p.session_count} sessions` : ""}
             </div>
+            {p.grant_provider && <div className="small muted">Grant: {p.grant_provider}</div>}
+            {(() => {
+              const due = reportDueLabel(p.grant_report_due);
+              return due ? <div className={due.urgent ? "due urgent small" : "due small"}>{due.text}</div> : null;
+            })()}
           </a>
         ))}
       </div>

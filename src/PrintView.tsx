@@ -1,5 +1,6 @@
 import { dateRange } from "./format";
 import { Summary } from "./Summary";
+import { GrantSummary } from "./GrantSummary";
 import type { attendanceStats } from "../shared/stats";
 import { PROGRAM_TYPE_LABELS, displayName, type ProgramDetail } from "../shared/model";
 
@@ -16,6 +17,7 @@ export function PrintView({ detail, stats }: { detail: ProgramDetail; stats: Ret
         {program.location ? ` · ${program.location}` : ""}
         {program.e4e_lead ? ` · E4E lead: ${program.e4e_lead}` : ""}
       </p>
+      <GrantSummary program={program} />
       <h2>Registered participants ({registered.length})</h2>
       <p>{registered.map(displayName).join(", ") || "None"}</p>
       <Summary detail={detail} stats={stats} />

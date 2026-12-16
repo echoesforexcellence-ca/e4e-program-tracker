@@ -7,6 +7,7 @@ import { Roster } from "./Roster";
 import { SessionPanel } from "./SessionPanel";
 import { Summary } from "./Summary";
 import { PrintView } from "./PrintView";
+import { GrantSummary } from "./GrantSummary";
 import { attendanceStats } from "../shared/stats";
 import { PROGRAM_TYPE_LABELS, isWorkshop, type ProgramDetail } from "../shared/model";
 
@@ -85,6 +86,7 @@ export function ProgramPage({ id, tab, sessionNumber }: { id: number; tab: strin
               {program.e4e_lead ? ` · E4E lead: ${program.e4e_lead}` : ""}
               {!workshop ? ` · ${program.session_count} sessions` : ""}
             </div>
+            <GrantSummary program={program} />
             {program.notes && <p className="small">{program.notes}</p>}
           </div>
           <span className="spacer" />
