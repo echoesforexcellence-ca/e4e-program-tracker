@@ -64,6 +64,18 @@ describe("tracker API", () => {
       .resolves.toBeTruthy(); // trimmed to one letter
   });
 
+  it("stores optional participant and parent emails, and rejects bad ones", async () => {
+    const res = await call("POST", `/programs/${cohort.program.id}/participants`, {
+      first_name: "Mia", last_initial: "R", participant_email: " Mia@Example.com ", parent_email: "parent@example.org",
+    });
+    const mia = (res.body as ProgramDetail).participants.find((p) => p.first_name === "Mia")!;
+    expect(mia).toMatchObject({ participant_email: "mia@example.com", parent_email: "parent@example.org" });
+    await expect(call("PUT", `/participants/${mia.id}`, { ...mia, parent_email: "not-an-email" })).rejects.toThrow(/email/);
+    const cleared = await call("PUT", `/participants/${mia.id}`, { ...mia, participant_email: "" });
+    expect((cleared.body as ProgramDetail).participants.find((p) => p.id === mia.id)?.participant_email).toBe("");
+    await call("DELETE", `/participants/${mia.id}`);
+  });
+
   it("saves session details and roles", async () => {
     const s1 = cohort.sessions[0];
     const [amara, leo] = cohort.participants;

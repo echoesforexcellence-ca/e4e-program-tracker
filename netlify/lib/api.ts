@@ -50,6 +50,12 @@ function date(body: Body, key: string): string | null {
   return v;
 }
 
+function email(body: Body, key: string, label: string): string {
+  const v = text(body, key, 254).toLowerCase();
+  if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new HttpError(400, `${label} doesn't look like an email address`);
+  return v;
+}
+
 function oneOf<T extends string>(body: Body, key: string, allowed: T[], fallback?: T): T {
   const v = body[key] ?? fallback;
   if (typeof v !== "string" || !allowed.includes(v as T)) {
@@ -91,7 +97,8 @@ const PROGRAM_COLS = (sql: SQL) => sql.raw(
    e4e_lead, session_count, notes`,
 );
 const PARTICIPANT_COLS = (sql: SQL) => sql.raw(
-  `id, program_id, first_name, last_initial, status, registered_on::text AS registered_on`,
+  `id, program_id, first_name, last_initial, status, registered_on::text AS registered_on,
+   participant_email, parent_email`,
 );
 const SESSION_COLS = (sql: SQL) => sql.raw(
   `id, program_id, number, session_date::text AS session_date, facilitators, youth_mentors,
@@ -254,9 +261,11 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
     const initial = text(body, "last_initial", 1).toUpperCase();
     const status = oneOf(body, "status", PARTICIPANT_STATUSES, "registered");
     const registered_on = date(body, "registered_on");
+    const pEmail = email(body, "participant_email", "Participant email");
+    const parentEmail = email(body, "parent_email", "Parent email");
     await sql`
-      INSERT INTO participants (program_id, first_name, last_initial, status, registered_on)
-      VALUES (${programId}, ${first}, ${initial}, ${status}, ${registered_on}::date)`;
+      INSERT INTO participants (program_id, first_name, last_initial, status, registered_on, participant_email, parent_email)
+      VALUES (${programId}, ${first}, ${initial}, ${status}, ${registered_on}::date, ${pEmail}, ${parentEmail})`;
     return ok(await getProgramDetail(sql, programId), 201);
   }
 
@@ -268,9 +277,12 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
       const initial = text(body, "last_initial", 1).toUpperCase();
       const status = oneOf(body, "status", PARTICIPANT_STATUSES);
       const registered_on = date(body, "registered_on");
+      const pEmail = email(body, "participant_email", "Participant email");
+      const parentEmail = email(body, "parent_email", "Parent email");
       await sql`
         UPDATE participants SET first_name = ${first}, last_initial = ${initial},
-          status = ${status}, registered_on = ${registered_on}::date
+          status = ${status}, registered_on = ${registered_on}::date,
+          participant_email = ${pEmail}, parent_email = ${parentEmail}
         WHERE id = ${participantId}`;
       return ok(await getProgramDetail(sql, programId));
     }

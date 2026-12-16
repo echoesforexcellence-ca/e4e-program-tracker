@@ -55,6 +55,8 @@ export interface Participant {
   last_initial: string;
   status: ParticipantStatus;
   registered_on: string | null;
+  participant_email: string;
+  parent_email: string;
 }
 
 export interface Session {

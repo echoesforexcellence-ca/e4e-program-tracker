@@ -36,10 +36,16 @@ function participantRows(d: ProgramDetail) {
       "Last initial": p.last_initial,
       Status: PARTICIPANT_STATUS_LABELS[p.status],
       "Registered on": p.registered_on ?? "",
+      "Participant email": p.participant_email,
+      "Parent email": p.parent_email,
       Present: c.present,
       Absent: c.absent,
       Excused: c.excused,
       "Attendance rate": attendanceRate(c),
+      "Sessions missed": d.sessions
+        .filter((s) => ["absent", "excused"].includes(stats.get(s.id, p.id)?.status ?? ""))
+        .map((s) => (d.program.type === "cohort" ? s.number : "Workshop"))
+        .join(", "),
     };
   });
 }
