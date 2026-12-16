@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { SESSION_EXPIRED_EVENT } from "./api";
 import {
   acceptInvite,
   getUser,
@@ -46,9 +47,16 @@ export function AuthGate({ children }: { children: (email: string, signOut: () =
       if (event === "logout") setMode({ kind: "login" });
       else if (event === "login" && user) setMode({ kind: "in", email: user.email ?? "" });
     });
+    const onExpired = () => {
+      void logout().catch(() => {});
+      setInfo("Your sign-in expired. Please sign in again.");
+      setMode({ kind: "login" });
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => {
       cancelled = true;
       unsubscribe();
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
     };
   }, []);
 

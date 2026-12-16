@@ -1,4 +1,20 @@
+import { refreshSession } from "@netlify/identity";
 import type { ProgramDetail, ProgramSummary } from "../shared/model";
+
+const DEV_NO_AUTH = import.meta.env.DEV && import.meta.env.VITE_DEV_NO_AUTH === "1";
+
+/** Fired when the login has expired and can't be renewed; the app shows the sign-in screen. */
+export const SESSION_EXPIRED_EVENT = "e4e:session-expired";
+
+/** Renews the login token if it has expired or is about to (tokens last one hour). */
+async function freshSession() {
+  if (DEV_NO_AUTH) return;
+  try {
+    await refreshSession();
+  } catch {
+    /* the request itself will report the problem */
+  }
+}
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -7,12 +23,24 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method,
-    credentials: "same-origin",
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const send = () =>
+    fetch(`/api${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  await freshSession();
+  let res = await send();
+  if (res.status === 401 && !DEV_NO_AUTH) {
+    // The login token may have expired while the page sat open: renew it and try once more.
+    await freshSession();
+    res = await send();
+    if (res.status === 401) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      throw new ApiError(401, "Your sign-in has expired. Please sign in again; nothing was saved.");
+    }
+  }
   let data: unknown = null;
   try {
     data = await res.json();
