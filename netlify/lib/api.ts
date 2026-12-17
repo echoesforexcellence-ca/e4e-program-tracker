@@ -146,7 +146,7 @@ async function getGrant(sql: SQL, grantId: number | null) {
 async function listGrants(sql: SQL) {
   const grants = await sql<{ id: number }>`
     SELECT ${GRANT_COLS(sql)} FROM grants g
-    ORDER BY (g.completed_on IS NOT NULL), g.report_due NULLS LAST, g.id DESC`;
+    ORDER BY g.sort_order NULLS FIRST, g.id DESC`;
   const links = await sql<{ id: number; name: string; grant_id: number }>`
     SELECT id, name, grant_id FROM programs WHERE grant_id IS NOT NULL ORDER BY start_date NULLS LAST, id`;
   return grants.map((g) => ({
@@ -289,18 +289,27 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
     }
   }
 
-  // PUT /programs/order  { ids: [3, 1, 2] }  — saves the dashboard order
-  if (resource === "programs" && rawId === "order" && method === "PUT") {
+  // PUT /programs/order or /grants/order  { ids: [3, 1, 2] }  — saves a manual display order
+  if ((resource === "programs" || resource === "grants") && rawId === "order" && method === "PUT") {
     const ids = body.ids;
     if (!Array.isArray(ids) || ids.some((x) => !Number.isInteger(x) || x <= 0) || new Set(ids).size !== ids.length) {
-      throw new HttpError(400, "ids must be a list of program ids");
+      throw new HttpError(400, "ids must be a list of ids");
     }
-    await sql`
-      UPDATE programs p SET sort_order = o.pos
-      FROM (SELECT (value)::int AS id, ordinality::int AS pos
-            FROM jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) WITH ORDINALITY) o
-      WHERE p.id = o.id`;
-    return handleApi(sql, "GET", "/programs", {});
+    const order = JSON.stringify(ids);
+    if (resource === "programs") {
+      await sql`
+        UPDATE programs p SET sort_order = o.pos
+        FROM (SELECT (value)::int AS id, ordinality::int AS pos
+              FROM jsonb_array_elements_text(${order}::jsonb) WITH ORDINALITY) o
+        WHERE p.id = o.id`;
+    } else {
+      await sql`
+        UPDATE grants g SET sort_order = o.pos
+        FROM (SELECT (value)::int AS id, ordinality::int AS pos
+              FROM jsonb_array_elements_text(${order}::jsonb) WITH ORDINALITY) o
+        WHERE g.id = o.id`;
+    }
+    return handleApi(sql, "GET", `/${resource}`, {});
   }
 
   if (resource === "programs" && rawId && !sub) {
@@ -441,9 +450,11 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
     if (method === "POST") {
       const g = grantFields(body);
       const [row] = await sql<{ id: number }>`
-        INSERT INTO grants (name, provider, amount, received, end_date, report_due, report_submitted, completed_on, notes)
+        INSERT INTO grants (name, provider, amount, received, end_date, report_due, report_submitted, completed_on, notes,
+                            sort_order)
         VALUES (${g.name}, ${g.provider}, ${g.amount}::numeric, ${g.received}::numeric, ${g.end_date}::date,
-                ${g.report_due}::date, ${g.report_submitted}::date, ${g.completed_on}::date, ${g.notes})
+                ${g.report_due}::date, ${g.report_submitted}::date, ${g.completed_on}::date, ${g.notes},
+                (SELECT COALESCE(MIN(sort_order), 1) - 1 FROM grants))
         RETURNING id`;
       return ok(await getGrant(sql, row.id), 201);
     }

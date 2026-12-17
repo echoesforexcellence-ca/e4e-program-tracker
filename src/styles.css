@@ -76,9 +76,9 @@ label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem
 .program-card { text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 0.2rem; }
 .program-card:hover { border-color: var(--accent); }
 .program-card { position: relative; }
-.program-card.reorderable { cursor: grab; border-style: dashed; border-color: var(--gold); }
-.program-card.dragging { opacity: 0.4; }
-.program-card.drag-over { outline: 3px solid var(--gold); outline-offset: 2px; }
+.reorderable { cursor: grab; border-style: dashed !important; border-color: var(--gold) !important; }
+.dragging { opacity: 0.4; }
+.drag-over { outline: 3px solid var(--gold); outline-offset: 2px; }
 .order-controls { align-self: flex-end; margin: -0.3rem -0.3rem 0.2rem 0; display: flex; gap: 0.25rem; align-items: center; }
 .order-controls button { padding: 0.15rem 0.5rem; }
 .order-controls .grip { color: var(--muted); font-size: 1.1rem; margin-right: 0.2rem; }

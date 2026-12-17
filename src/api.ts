@@ -72,6 +72,7 @@ export const api = {
   listGrants: () => request<Grant[]>("GET", "/grants"),
   createGrant: (g: Record<string, unknown>) => request<Grant>("POST", "/grants", g),
   updateGrant: (id: number, g: Record<string, unknown>) => request<Grant>("PUT", `/grants/${id}`, g),
+  reorderGrants: (ids: number[]) => request<Grant[]>("PUT", "/grants/order", { ids }),
   deleteGrant: (id: number) => request<{ deleted: boolean }>("DELETE", `/grants/${id}`),
   exportAll: () => request<ProgramDetail[]>("GET", "/export"),
 };

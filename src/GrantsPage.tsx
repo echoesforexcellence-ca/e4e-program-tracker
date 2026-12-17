@@ -10,6 +10,39 @@ export function GrantsPage() {
   const [grants, setGrants] = useState<Grant[] | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<number | "new" | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [overId, setOverId] = useState<number | null>(null);
+
+  /** Saves a new order right away (the screen updates first, then the server confirms). */
+  const saveOrder = async (ids: number[]) => {
+    if (!grants) return;
+    const byId = new Map(grants.map((g) => [g.id, g]));
+    const previous = grants;
+    setGrants(ids.map((id) => byId.get(id)!));
+    try {
+      setGrants(await api.reorderGrants(ids));
+    } catch (e) {
+      setGrants(previous);
+      setError((e as Error).message);
+    }
+  };
+
+  const step = (index: number, dir: -1 | 1) => {
+    if (!grants || !grants[index + dir]) return;
+    const ids = grants.map((g) => g.id);
+    [ids[index], ids[index + dir]] = [ids[index + dir], ids[index]];
+    void saveOrder(ids);
+  };
+
+  const dropOn = (targetId: number) => {
+    if (!grants || dragId === null || dragId === targetId) return;
+    const from = grants.findIndex((g) => g.id === dragId);
+    const to = grants.findIndex((g) => g.id === targetId);
+    const ids = grants.map((g) => g.id).filter((id) => id !== dragId);
+    ids.splice(ids.indexOf(targetId) + (from < to ? 1 : 0), 0, dragId);
+    void saveOrder(ids);
+  };
 
   const load = () => api.listGrants().then(setGrants, (e) => setError(e.message));
   useEffect(() => {
@@ -34,8 +67,23 @@ export function GrantsPage() {
       <div className="page-head">
         <h1>Grants</h1>
         <span className="spacer" />
-        <button className="primary" onClick={() => setEditing("new")}>+ New grant</button>
+        <button
+          className={reordering ? "active-toggle" : ""}
+          onClick={() => {
+            setReordering((v) => !v);
+            setEditing(null);
+          }}
+          disabled={!grants || grants.length < 2}
+        >
+          {reordering ? "Done reordering" : "Reorder"}
+        </button>
+        <button className="primary" onClick={() => setEditing("new")} disabled={reordering}>+ New grant</button>
       </div>
+      {reordering && (
+        <p className="notice small">
+          Drag a grant to a new spot, or use the arrows. The order saves automatically and is the same for everyone.
+        </p>
+      )}
       <p className="muted small">
         One grant can fund several programs: link a program to a grant with “Edit details” on the program. Once the
         final report is submitted or the grant is completed, it stops showing as due or overdue.
@@ -54,7 +102,7 @@ export function GrantsPage() {
       {grants === null && !error && <p className="muted">Loading…</p>}
       {grants?.length === 0 && editing !== "new" && <p className="muted">No grants yet.</p>}
       <div className="grant-list">
-        {grants?.map((g) =>
+        {grants?.map((g, i) =>
           editing === g.id ? (
             <GrantForm
               key={g.id}
@@ -67,15 +115,64 @@ export function GrantsPage() {
               }}
             />
           ) : (
-            <div key={g.id} className={`card grant-card ${g.completed_on ? "completed" : ""}`}>
+            <div
+              key={g.id}
+              className={[
+                "card grant-card",
+                g.completed_on ? "completed" : "",
+                reordering ? "reorderable" : "",
+                dragId === g.id ? "dragging" : "",
+                overId === g.id && dragId !== g.id ? "drag-over" : "",
+              ].join(" ")}
+              draggable={reordering}
+              onDragStart={(e) => {
+                setDragId(g.id);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragOver={(e) => {
+                if (!reordering || dragId === null) return;
+                e.preventDefault();
+                setOverId(g.id);
+              }}
+              onDragLeave={() => setOverId((o) => (o === g.id ? null : o))}
+              onDrop={(e) => {
+                e.preventDefault();
+                dropOn(g.id);
+                setDragId(null);
+                setOverId(null);
+              }}
+              onDragEnd={() => {
+                setDragId(null);
+                setOverId(null);
+              }}
+            >
               <div className="page-head" style={{ margin: 0 }}>
                 <div>
                   <h3>{g.name || g.provider}</h3>
                   {g.name && g.provider && g.name !== g.provider && <div className="muted">{g.provider}</div>}
                 </div>
                 <span className="spacer" />
-                <button onClick={() => setEditing(g.id)}>Edit</button>
-                <button className="danger" onClick={() => remove(g)}>Delete</button>
+                {reordering ? (
+                  <span className="order-controls">
+                    <span className="grip" aria-hidden="true">⠿</span>
+                    <button type="button" aria-label={`Move ${grantLabel(g)} up`} disabled={i === 0} onClick={() => step(i, -1)}>
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${grantLabel(g)} down`}
+                      disabled={i === grants.length - 1}
+                      onClick={() => step(i, 1)}
+                    >
+                      ↓
+                    </button>
+                  </span>
+                ) : (
+                  <>
+                    <button onClick={() => setEditing(g.id)}>Edit</button>
+                    <button className="danger" onClick={() => remove(g)}>Delete</button>
+                  </>
+                )}
               </div>
               <div className="facts">
                 {g.amount !== null && <span>{formatMoney(g.amount)} total</span>}

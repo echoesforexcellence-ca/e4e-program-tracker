@@ -65,6 +65,14 @@ describe("tracker API", () => {
     await expect(call("PUT", `/programs/${workshop.program.id}`, { ...workshop.program, grant_id: 99999 }))
       .rejects.toThrow(/no longer exists/);
 
+    // Grants can be put in a manual order, and new ones go to the top.
+    const g2 = (await call("POST", "/grants", { name: "Second" })).body as { id: number };
+    let order = ((await call("GET", "/grants")).body as { id: number }[]).map((x) => x.id);
+    expect(order[0]).toBe(g2.id);
+    order = ((await call("PUT", "/grants/order", { ids: [...order].reverse() })).body as { id: number }[]).map((x) => x.id);
+    expect(order[order.length - 1]).toBe(g2.id);
+    await call("DELETE", `/grants/${g2.id}`);
+
     // Deleting a grant unlinks its programs but keeps them.
     await call("DELETE", `/grants/${g.id}`);
     const after = (await call("GET", `/programs/${workshop.program.id}`)).body as ProgramDetail;
