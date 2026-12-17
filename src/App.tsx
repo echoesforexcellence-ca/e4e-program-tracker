@@ -2,6 +2,7 @@ import { AuthGate } from "./auth";
 import { useRoute } from "./router";
 import { ProgramList } from "./ProgramList";
 import { ProgramPage } from "./ProgramPage";
+import { GrantsPage } from "./GrantsPage";
 
 export function App() {
   const route = useRoute();
@@ -14,6 +15,10 @@ export function App() {
               <img src="/e4e-logo.png" alt="Echoes for Excellence logo" />
               <span>E4E Program Tracker</span>
             </a>
+            <nav className="topnav">
+              <a href="#/" className={route.page !== "grants" ? "active" : ""}>Programs</a>
+              <a href="#/grants" className={route.page === "grants" ? "active" : ""}>Grants</a>
+            </nav>
             <span className="spacer" />
             <span className="muted small">{email}</span>
             <button className="link" onClick={signOut}>Sign out</button>
@@ -21,6 +26,8 @@ export function App() {
           <main>
             {route.page === "list" ? (
               <ProgramList />
+            ) : route.page === "grants" ? (
+              <GrantsPage />
             ) : (
               <ProgramPage key={route.id} id={route.id} tab={route.tab} sessionNumber={route.session} />
             )}

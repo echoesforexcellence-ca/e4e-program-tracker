@@ -1,5 +1,5 @@
 import { refreshSession } from "@netlify/identity";
-import type { ProgramDetail, ProgramSummary } from "../shared/model";
+import type { Grant, ProgramDetail, ProgramSummary } from "../shared/model";
 
 const DEV_NO_AUTH = import.meta.env.DEV && import.meta.env.VITE_DEV_NO_AUTH === "1";
 
@@ -69,5 +69,9 @@ export const api = {
   setAttendance: (sessionId: number, participantId: number, status: string | null, note = "") =>
     request<ProgramDetail>("PUT", `/sessions/${sessionId}/attendance`, { participant_id: participantId, status, note }),
   markAllPresent: (sessionId: number) => request<ProgramDetail>("POST", `/sessions/${sessionId}/mark-all-present`),
+  listGrants: () => request<Grant[]>("GET", "/grants"),
+  createGrant: (g: Record<string, unknown>) => request<Grant>("POST", "/grants", g),
+  updateGrant: (id: number, g: Record<string, unknown>) => request<Grant>("PUT", `/grants/${id}`, g),
+  deleteGrant: (id: number) => request<{ deleted: boolean }>("DELETE", `/grants/${id}`),
   exportAll: () => request<ProgramDetail[]>("GET", "/export"),
 };

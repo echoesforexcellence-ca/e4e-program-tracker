@@ -86,7 +86,7 @@ export function ProgramPage({ id, tab, sessionNumber }: { id: number; tab: strin
               {program.e4e_lead ? ` · E4E lead: ${program.e4e_lead}` : ""}
               {!workshop ? ` · ${program.session_count} sessions` : ""}
             </div>
-            <GrantSummary program={program} />
+            <GrantSummary grant={detail.grant} programId={program.id} />
             {program.notes && <p className="small">{program.notes}</p>}
           </div>
           <span className="spacer" />

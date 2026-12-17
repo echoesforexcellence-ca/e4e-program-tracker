@@ -1,23 +1,36 @@
-import { formatDate, formatMoney, reportDueLabel } from "./format";
-import type { Program } from "../shared/model";
+import { formatDate, formatMoney, grantStatus } from "./format";
+import { grantLabel, type Grant } from "../shared/model";
 
-export function hasGrant(p: Program) {
-  return Boolean(p.grant_provider || p.grant_amount !== null || p.grant_received !== null || p.grant_end_date || p.grant_report_due);
+export function GrantStatusText({ grant, className = "" }: { grant: Grant; className?: string }) {
+  const st = grantStatus(grant);
+  return st ? <span className={`due ${st.tone} ${className}`}>{st.text}</span> : null;
 }
 
-export function GrantSummary({ program: p }: { program: Program }) {
-  if (!hasGrant(p)) return null;
+export function GrantSummary({ grant, programId }: { grant: Grant | null; programId: number }) {
+  if (!grant) return null;
   const outstanding =
-    p.grant_amount !== null && p.grant_received !== null ? Math.max(0, p.grant_amount - p.grant_received) : null;
-  const due = reportDueLabel(p.grant_report_due);
+    grant.amount !== null && grant.received !== null ? Math.max(0, grant.amount - grant.received) : null;
+  const others = grant.programs.filter((p) => p.id !== programId);
   return (
     <div className="grant-summary">
-      <strong>Grant{p.grant_provider ? `: ${p.grant_provider}` : ""}</strong>
-      {p.grant_amount !== null && <span>{formatMoney(p.grant_amount)} awarded</span>}
-      {p.grant_received !== null && <span>{formatMoney(p.grant_received)} received</span>}
+      <strong>Grant: {grantLabel(grant)}</strong>
+      {grant.amount !== null && <span>{formatMoney(grant.amount)} total</span>}
+      {grant.received !== null && <span>{formatMoney(grant.received)} received</span>}
       {outstanding !== null && outstanding > 0 && <span>{formatMoney(outstanding)} still to come</span>}
-      {p.grant_end_date && <span>Ends {formatDate(p.grant_end_date)}</span>}
-      {due && <span className={due.urgent ? "due urgent" : "due"}>{due.text}</span>}
+      {grant.end_date && <span>Ends {formatDate(grant.end_date)}</span>}
+      <GrantStatusText grant={grant} />
+      {others.length > 0 && (
+        <span>
+          Shared with{" "}
+          {others.map((o, i) => (
+            <span key={o.id}>
+              {i > 0 && ", "}
+              <a href={`#/program/${o.id}`}>{o.name}</a>
+            </span>
+          ))}
+        </span>
+      )}
+      <a href="#/grants" className="no-print">Edit grant</a>
     </div>
   );
 }

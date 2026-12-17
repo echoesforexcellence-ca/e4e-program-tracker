@@ -131,6 +131,14 @@ button.active-toggle { background: var(--brand-dark); color: var(--gold); border
 .grant-fields legend { font-weight: 600; font-size: 0.9rem; padding: 0 0.3rem; }
 .grant-summary { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.4rem; padding: 0.45rem 0.7rem; background: var(--accent-soft); border-left: 3px solid var(--gold); border-radius: 6px; font-size: 0.9rem; }
 .due.urgent { color: var(--absent); font-weight: 600; }
+.due.done { color: var(--present); font-weight: 600; }
+.topnav { display: flex; gap: 0.25rem; margin-left: 1rem; }
+.topnav a { color: #e9dcb8; text-decoration: none; padding: 0.35rem 0.75rem; border-radius: 6px; }
+.topnav a.active { background: rgba(230, 165, 39, 0.18); color: var(--gold); font-weight: 600; }
+.grant-list { display: grid; gap: 1rem; }
+.grant-card h3 { margin: 0; }
+.grant-card .facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0.4rem 0; font-size: 0.9rem; }
+.grant-card.completed { opacity: 0.75; }
 .print-only { display: none; }
 .print-logo { width: 70px; height: 70px; float: right; border-radius: 8px; }
 
@@ -148,3 +156,4 @@ button.active-toggle { background: var(--brand-dark); color: var(--gold); border
   .table-wrap { overflow: visible; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.row { display: flex; gap: 0.4rem; }

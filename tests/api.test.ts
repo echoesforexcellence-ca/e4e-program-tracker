@@ -38,19 +38,39 @@ describe("tracker API", () => {
     expect(cohort.sessions.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it("stores grant details and parses dollar amounts", async () => {
-    const res = await call("PUT", `/programs/${cohort.program.id}`, {
-      ...cohort.program, grant_provider: "City Youth Fund", grant_amount: "$12,500.50",
-      grant_received: 6000, grant_end_date: "2027-06-30", grant_report_due: "2027-07-31",
-    });
-    const p = (res.body as ProgramDetail).program;
-    expect(p).toMatchObject({
-      grant_provider: "City Youth Fund", grant_amount: 12500.5, grant_received: 6000,
-      grant_end_date: "2027-06-30", grant_report_due: "2027-07-31",
-    });
-    cohort = res.body as ProgramDetail;
-    await expect(call("PUT", `/programs/${cohort.program.id}`, { ...cohort.program, grant_amount: "lots" }))
-      .rejects.toThrow(/dollar/);
+  it("lets one grant fund two programs, with completion dates", async () => {
+    const g = (await call("POST", "/grants", {
+      name: "Shoot for Peace", provider: "City Youth Fund", amount: "$5,000", received: 2500,
+      end_date: "2027-06-30", report_due: "2027-07-31",
+    })).body as { id: number; amount: number };
+    expect(g.amount).toBe(5000);
+    const workshop = (await call("POST", "/programs", {
+      type: "boys_workshop", name: "Oct 24 Workshop", start_date: "2026-10-24", grant_id: g.id,
+    })).body as ProgramDetail;
+    const linked = (await call("PUT", `/programs/${cohort.program.id}`, { ...cohort.program, grant_id: g.id })).body as ProgramDetail;
+    expect(linked.grant?.programs.map((p) => p.name).sort()).toEqual(["Oct 24 Workshop", "Spring Cohort"]);
+    expect(workshop.grant?.name).toBe("Shoot for Peace");
+    cohort = linked;
+
+    const done = (await call("PUT", `/grants/${g.id}`, {
+      name: "Shoot for Peace", provider: "City Youth Fund", amount: 5000, received: 5000,
+      report_due: "2027-07-31", report_submitted: "2027-07-20", completed_on: "2027-08-01",
+    })).body as { report_submitted: string; completed_on: string };
+    expect(done).toMatchObject({ report_submitted: "2027-07-20", completed_on: "2027-08-01" });
+
+    const list = (await call("GET", "/programs")).body as { name: string; grant: { completed_on: string } | null }[];
+    expect(list.find((p) => p.name === "Oct 24 Workshop")?.grant?.completed_on).toBe("2027-08-01");
+
+    await expect(call("POST", "/grants", { amount: 10 })).rejects.toThrow(/name or a provider/);
+    await expect(call("PUT", `/programs/${workshop.program.id}`, { ...workshop.program, grant_id: 99999 }))
+      .rejects.toThrow(/no longer exists/);
+
+    // Deleting a grant unlinks its programs but keeps them.
+    await call("DELETE", `/grants/${g.id}`);
+    const after = (await call("GET", `/programs/${workshop.program.id}`)).body as ProgramDetail;
+    expect(after.program.grant_id).toBeNull();
+    expect(after.grant).toBeNull();
+    await call("DELETE", `/programs/${workshop.program.id}`);
   });
 
   it("creates a workshop with one session on its date", async () => {

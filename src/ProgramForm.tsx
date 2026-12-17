@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from "react";
-import { PROGRAM_TYPE_LABELS, type Program, type ProgramType } from "../shared/model";
+import { useEffect, useState, type FormEvent } from "react";
+import { api } from "./api";
+import { formatMoney } from "./format";
+import { PROGRAM_TYPE_LABELS, grantLabel, type Grant, type Program, type ProgramType } from "../shared/model";
 
 export function ProgramForm({
   initial,
@@ -16,6 +18,10 @@ export function ProgramForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isCohort = type === "cohort";
+  const [grants, setGrants] = useState<Grant[] | null>(null);
+  useEffect(() => {
+    api.listGrants().then(setGrants, () => setGrants([]));
+  }, []);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -29,11 +35,7 @@ export function ProgramForm({
       e4e_lead: f.get("e4e_lead"),
       session_count: isCohort ? Number(f.get("session_count")) : 1,
       notes: f.get("notes"),
-      grant_provider: f.get("grant_provider"),
-      grant_amount: f.get("grant_amount") || null,
-      grant_received: f.get("grant_received") || null,
-      grant_end_date: f.get("grant_end_date") || null,
-      grant_report_due: f.get("grant_report_due") || null,
+      grant_id: f.get("grant_id") ? Number(f.get("grant_id")) : null,
     };
     if (initial && isCohort && Number(values.session_count) < initial.session_count) {
       const ok = window.confirm(
@@ -96,29 +98,22 @@ export function ProgramForm({
           </select>
         </label>
       )}
-      <fieldset className="span-2 grant-fields">
-        <legend>Grant</legend>
-        <label>
-          Grant provider
-          <input name="grant_provider" defaultValue={initial?.grant_provider} />
-        </label>
-        <label>
-          Grant amount ($)
-          <input name="grant_amount" inputMode="decimal" defaultValue={initial?.grant_amount ?? ""} placeholder="0.00" />
-        </label>
-        <label>
-          Grant funds received ($)
-          <input name="grant_received" inputMode="decimal" defaultValue={initial?.grant_received ?? ""} placeholder="0.00" />
-        </label>
-        <label>
-          Grant end date
-          <input name="grant_end_date" type="date" defaultValue={initial?.grant_end_date ?? ""} />
-        </label>
-        <label>
-          Final report due
-          <input name="grant_report_due" type="date" defaultValue={initial?.grant_report_due ?? ""} />
-        </label>
-      </fieldset>
+      <label className="span-2">
+        Grant funding this program
+        <select name="grant_id" defaultValue={initial?.grant_id ?? ""}>
+          <option value="">No grant</option>
+          {(grants ?? []).map((g) => (
+            <option key={g.id} value={g.id}>
+              {grantLabel(g)}
+              {g.amount !== null ? ` · ${formatMoney(g.amount)}` : ""}
+              {g.completed_on ? " · completed" : ""}
+            </option>
+          ))}
+        </select>
+        <span className="muted small">
+          One grant can fund several programs. Add or edit grants on the <a href="#/grants">Grants page</a>.
+        </span>
+      </label>
       <label className="span-2">
         Notes
         <textarea name="notes" rows={2} defaultValue={initial?.notes} />

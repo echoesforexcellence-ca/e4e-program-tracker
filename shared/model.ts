@@ -42,15 +42,30 @@ export interface Program {
   e4e_lead: string;
   session_count: number;
   notes: string;
-  grant_provider: string;
-  grant_amount: number | null;
-  grant_received: number | null;
-  grant_end_date: string | null;
-  grant_report_due: string | null;
+  grant_id: number | null;
 }
+
+/** A grant can fund one or more programs. */
+export interface Grant {
+  id: number;
+  name: string;
+  provider: string;
+  amount: number | null;
+  received: number | null;
+  end_date: string | null;
+  report_due: string | null;
+  report_submitted: string | null; // date the final report was submitted
+  completed_on: string | null; // date the grant was closed out
+  notes: string;
+  programs: { id: number; name: string }[];
+}
+
+export const grantLabel = (g: Pick<Grant, "name" | "provider">) =>
+  g.name && g.provider && g.name !== g.provider ? `${g.name} (${g.provider})` : g.name || g.provider;
 
 export interface ProgramSummary extends Program {
   registered_count: number;
+  grant: Grant | null;
 }
 
 export interface Participant {
@@ -89,6 +104,7 @@ export interface ProgramDetail {
   participants: Participant[];
   sessions: Session[];
   attendance: AttendanceRecord[];
+  grant: Grant | null;
 }
 
 export const isWorkshop = (type: ProgramType) => type !== "cohort";

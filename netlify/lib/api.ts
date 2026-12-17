@@ -56,6 +56,20 @@ function email(body: Body, key: string, label: string): string {
   return v;
 }
 
+function optionalId(body: Body, key: string): number | null {
+  const v = body[key];
+  if (v === undefined || v === null || v === "") return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, `${key} is invalid`);
+  return n;
+}
+
+async function assertGrantExists(sql: SQL, grantId: number | null) {
+  if (grantId === null) return;
+  const [g] = await sql`SELECT id FROM grants WHERE id = ${grantId}`;
+  if (!g) throw new HttpError(400, "That grant no longer exists");
+}
+
 function money(body: Body, key: string, label: string): number | null {
   const v = body[key];
   if (v === undefined || v === null || v === "") return null;
@@ -102,9 +116,12 @@ function sessionCountFor(type: ProgramType, body: Body): number {
 
 const PROGRAM_COLS = (sql: SQL) => sql.raw(
   `id, type, name, location, start_date::text AS start_date, end_date::text AS end_date,
-   e4e_lead, session_count, notes, grant_provider, grant_amount::float8 AS grant_amount,
-   grant_received::float8 AS grant_received, grant_end_date::text AS grant_end_date,
-   grant_report_due::text AS grant_report_due`,
+   e4e_lead, session_count, notes, grant_id`,
+);
+const GRANT_COLS = (sql: SQL) => sql.raw(
+  `g.id, g.name, g.provider, g.amount::float8 AS amount, g.received::float8 AS received,
+   g.end_date::text AS end_date, g.report_due::text AS report_due,
+   g.report_submitted::text AS report_submitted, g.completed_on::text AS completed_on, g.notes`,
 );
 const PARTICIPANT_COLS = (sql: SQL) => sql.raw(
   `id, program_id, first_name, last_initial, status, registered_on::text AS registered_on,
@@ -117,8 +134,48 @@ const SESSION_COLS = (sql: SQL) => sql.raw(
 
 // ---------- handlers ----------
 
+async function getGrant(sql: SQL, grantId: number | null) {
+  if (!grantId) return null;
+  const [grant] = await sql`SELECT ${GRANT_COLS(sql)} FROM grants g WHERE g.id = ${grantId}`;
+  if (!grant) return null;
+  const programs = await sql`
+    SELECT id, name FROM programs WHERE grant_id = ${grantId} ORDER BY start_date NULLS LAST, id`;
+  return { ...grant, programs };
+}
+
+async function listGrants(sql: SQL) {
+  const grants = await sql<{ id: number }>`
+    SELECT ${GRANT_COLS(sql)} FROM grants g
+    ORDER BY (g.completed_on IS NOT NULL), g.report_due NULLS LAST, g.id DESC`;
+  const links = await sql<{ id: number; name: string; grant_id: number }>`
+    SELECT id, name, grant_id FROM programs WHERE grant_id IS NOT NULL ORDER BY start_date NULLS LAST, id`;
+  return grants.map((g) => ({
+    ...g,
+    programs: links.filter((l) => l.grant_id === g.id).map(({ id, name }) => ({ id, name })),
+  }));
+}
+
+function grantFields(body: Body) {
+  const amount = money(body, "amount", "Grant amount");
+  const received = money(body, "received", "Grant funds received");
+  const name = text(body, "name");
+  const provider = text(body, "provider");
+  if (!name && !provider) throw new HttpError(400, "Give the grant a name or a provider");
+  return {
+    name,
+    provider,
+    amount,
+    received,
+    end_date: date(body, "end_date"),
+    report_due: date(body, "report_due"),
+    report_submitted: date(body, "report_submitted"),
+    completed_on: date(body, "completed_on"),
+    notes: text(body, "notes", 2000),
+  };
+}
+
 async function getProgramDetail(sql: SQL, programId: number) {
-  const [program] = await sql`SELECT ${PROGRAM_COLS(sql)} FROM programs WHERE id = ${programId}`;
+  const [program] = await sql<{ grant_id: number | null }>`SELECT ${PROGRAM_COLS(sql)} FROM programs WHERE id = ${programId}`;
   if (!program) throw new HttpError(404, "Program not found");
   const participants = await sql`
     SELECT ${PARTICIPANT_COLS(sql)} FROM participants
@@ -130,7 +187,8 @@ async function getProgramDetail(sql: SQL, programId: number) {
     SELECT a.session_id, a.participant_id, a.status, a.note
     FROM attendance a JOIN sessions s ON s.id = a.session_id
     WHERE s.program_id = ${programId}`;
-  return { program, participants, sessions, attendance };
+  const grant = await getGrant(sql, program.grant_id);
+  return { program, participants, sessions, attendance, grant };
 }
 
 /** Make sure sessions 1..count exist, and remove any numbered above count. */
@@ -166,11 +224,7 @@ function programFields(body: Body) {
     e4e_lead: text(body, "e4e_lead"),
     session_count: sessionCountFor(type, body),
     notes: text(body, "notes", 2000),
-    grant_provider: text(body, "grant_provider"),
-    grant_amount: money(body, "grant_amount", "Grant amount"),
-    grant_received: money(body, "grant_received", "Grant funds received"),
-    grant_end_date: date(body, "grant_end_date"),
-    grant_report_due: date(body, "grant_report_due"),
+    grant_id: optionalId(body, "grant_id"),
   };
 }
 
@@ -210,23 +264,23 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
   // ----- programs -----
   if (resource === "programs" && !rawId) {
     if (method === "GET") {
-      const rows = await sql`
+      const grants = await listGrants(sql);
+      const rows = await sql<{ grant_id: number | null }>`
         SELECT ${PROGRAM_COLS(sql)},
           (SELECT count(*)::int FROM participants p
              WHERE p.program_id = programs.id AND p.status = 'registered') AS registered_count
         FROM programs
         ORDER BY sort_order NULLS FIRST, start_date DESC NULLS FIRST, id DESC`;
-      return ok(rows);
+      return ok(rows.map((r) => ({ ...r, grant: grants.find((g) => g.id === r.grant_id) ?? null })));
     }
     if (method === "POST") {
       const f = programFields(body);
+      await assertGrantExists(sql, f.grant_id);
       const [row] = await sql<{ id: number }>`
         INSERT INTO programs (type, name, location, start_date, end_date, e4e_lead, session_count, notes,
-                              grant_provider, grant_amount, grant_received, grant_end_date, grant_report_due, sort_order)
+                              grant_id, sort_order)
         VALUES (${f.type}, ${f.name}, ${f.location}, ${f.start_date}::date, ${f.end_date}::date,
-                ${f.e4e_lead}, ${f.session_count}, ${f.notes},
-                ${f.grant_provider}, ${f.grant_amount}::numeric, ${f.grant_received}::numeric,
-                ${f.grant_end_date}::date, ${f.grant_report_due}::date,
+                ${f.e4e_lead}, ${f.session_count}, ${f.notes}, ${f.grant_id},
                 (SELECT COALESCE(MIN(sort_order), 1) - 1 FROM programs))
         RETURNING id`;
       await syncSessions(sql, row.id, f.session_count);
@@ -254,13 +308,12 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
     if (method === "GET") return ok(await getProgramDetail(sql, programId));
     if (method === "PUT") {
       const f = programFields(body);
+      await assertGrantExists(sql, f.grant_id);
       const updated = await sql`
         UPDATE programs SET type = ${f.type}, name = ${f.name}, location = ${f.location},
           start_date = ${f.start_date}::date, end_date = ${f.end_date}::date, e4e_lead = ${f.e4e_lead},
           session_count = ${f.session_count}, notes = ${f.notes},
-          grant_provider = ${f.grant_provider}, grant_amount = ${f.grant_amount}::numeric,
-          grant_received = ${f.grant_received}::numeric, grant_end_date = ${f.grant_end_date}::date,
-          grant_report_due = ${f.grant_report_due}::date, updated_at = NOW()
+          grant_id = ${f.grant_id}, updated_at = NOW()
         WHERE id = ${programId} RETURNING id`;
       if (updated.length === 0) throw new HttpError(404, "Program not found");
       await syncSessions(sql, programId, f.session_count);
@@ -380,6 +433,38 @@ export async function handleApi(sql: SQL, method: string, path: string, body: Bo
       WHERE p.program_id = ${programId} AND p.status = 'registered'
       ON CONFLICT (session_id, participant_id) DO NOTHING`;
     return ok(await getProgramDetail(sql, programId));
+  }
+
+  // ----- grants -----
+  if (resource === "grants" && !rawId) {
+    if (method === "GET") return ok(await listGrants(sql));
+    if (method === "POST") {
+      const g = grantFields(body);
+      const [row] = await sql<{ id: number }>`
+        INSERT INTO grants (name, provider, amount, received, end_date, report_due, report_submitted, completed_on, notes)
+        VALUES (${g.name}, ${g.provider}, ${g.amount}::numeric, ${g.received}::numeric, ${g.end_date}::date,
+                ${g.report_due}::date, ${g.report_submitted}::date, ${g.completed_on}::date, ${g.notes})
+        RETURNING id`;
+      return ok(await getGrant(sql, row.id), 201);
+    }
+  }
+  if (resource === "grants" && rawId && !sub) {
+    const grantId = id(rawId);
+    if (method === "PUT") {
+      const g = grantFields(body);
+      const updated = await sql`
+        UPDATE grants SET name = ${g.name}, provider = ${g.provider}, amount = ${g.amount}::numeric,
+          received = ${g.received}::numeric, end_date = ${g.end_date}::date, report_due = ${g.report_due}::date,
+          report_submitted = ${g.report_submitted}::date, completed_on = ${g.completed_on}::date,
+          notes = ${g.notes}, updated_at = NOW()
+        WHERE id = ${grantId} RETURNING id`;
+      if (updated.length === 0) throw new HttpError(404, "Grant not found");
+      return ok(await getGrant(sql, grantId));
+    }
+    if (method === "DELETE") {
+      await sql`DELETE FROM grants WHERE id = ${grantId}`;
+      return ok({ deleted: true });
+    }
   }
 
   // ----- full export -----

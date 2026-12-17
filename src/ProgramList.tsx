@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { go } from "./router";
-import { dateRange, reportDueLabel } from "./format";
+import { dateRange } from "./format";
+import { GrantStatusText } from "./GrantSummary";
 import { ProgramForm } from "./ProgramForm";
-import { PROGRAM_TYPE_LABELS, type ProgramSummary, type ProgramType } from "../shared/model";
+import { PROGRAM_TYPE_LABELS, grantLabel, type ProgramSummary, type ProgramType } from "../shared/model";
 
 export function ProgramList() {
   const [programs, setPrograms] = useState<ProgramSummary[] | null>(null);
@@ -22,9 +23,9 @@ export function ProgramList() {
   const exportAll = async () => {
     setExporting(true);
     try {
-      const all = await api.exportAll();
+      const [all, grants] = await Promise.all([api.exportAll(), api.listGrants()]);
       const { exportAllPrograms } = await import("./exporters");
-      await exportAllPrograms(all);
+      await exportAllPrograms(all, grants);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -180,11 +181,12 @@ export function ProgramList() {
               {p.registered_count} registered
               {p.type === "cohort" ? ` · ${p.session_count} sessions` : ""}
             </div>
-            {p.grant_provider && <div className="small muted">Grant: {p.grant_provider}</div>}
-            {(() => {
-              const due = reportDueLabel(p.grant_report_due);
-              return due ? <div className={due.urgent ? "due urgent small" : "due small"}>{due.text}</div> : null;
-            })()}
+            {p.grant && (
+              <>
+                <div className="small muted">Grant: {grantLabel(p.grant)}</div>
+                <GrantStatusText grant={p.grant} className="small" />
+              </>
+            )}
           </a>
         ))}
       </div>

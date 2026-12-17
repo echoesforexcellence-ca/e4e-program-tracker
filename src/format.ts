@@ -25,11 +25,23 @@ export function daysUntil(d: string | null | undefined): number | null {
   return Math.round((target - today) / 86_400_000);
 }
 
-/** "Final report due Jul 31, 2027", with urgency when close or overdue. */
-export function reportDueLabel(d: string | null | undefined): { text: string; urgent: boolean } | null {
-  const days = daysUntil(d);
+/**
+ * Where a grant stands. Once the final report is submitted or the grant is completed,
+ * it no longer shows as due or overdue.
+ */
+export function grantStatus(g: {
+  report_due: string | null;
+  report_submitted: string | null;
+  completed_on: string | null;
+}): { text: string; tone: "done" | "urgent" | "normal" } | null {
+  if (g.completed_on) return { text: `Grant completed ${formatDate(g.completed_on)}`, tone: "done" };
+  if (g.report_submitted) return { text: `Final report submitted ${formatDate(g.report_submitted)}`, tone: "done" };
+  const days = daysUntil(g.report_due);
   if (days === null) return null;
-  if (days < 0) return { text: `Final report overdue (was due ${formatDate(d)})`, urgent: true };
-  if (days === 0) return { text: "Final report due today", urgent: true };
-  return { text: `Final report due ${formatDate(d)}${days <= 30 ? ` (in ${days} day${days === 1 ? "" : "s"})` : ""}`, urgent: days <= 30 };
+  if (days < 0) return { text: `Final report overdue (was due ${formatDate(g.report_due)})`, tone: "urgent" };
+  if (days === 0) return { text: "Final report due today", tone: "urgent" };
+  return {
+    text: `Final report due ${formatDate(g.report_due)}${days <= 30 ? ` (in ${days} day${days === 1 ? "" : "s"})` : ""}`,
+    tone: days <= 30 ? "urgent" : "normal",
+  };
 }

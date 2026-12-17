@@ -6,8 +6,26 @@ import {
   PROGRAM_TYPE_LABELS,
   ROLES,
   displayName,
+  grantLabel,
+  type Grant,
   type ProgramDetail,
 } from "../shared/model";
+
+function grantRow(g: Grant) {
+  return {
+    Grant: g.name,
+    Provider: g.provider,
+    "Total amount": g.amount ?? "",
+    "Funds received": g.received ?? "",
+    Outstanding: g.amount !== null && g.received !== null ? Math.max(0, g.amount - g.received) : "",
+    "Grant end date": g.end_date ?? "",
+    "Final report due": g.report_due ?? "",
+    "Final report submitted": g.report_submitted ?? "",
+    "Grant completed": g.completed_on ?? "",
+    Programs: g.programs.map((p) => p.name).join(", "),
+    Notes: g.notes,
+  };
+}
 
 // ---------- shared row builders ----------
 
@@ -22,13 +40,8 @@ function programRow(d: ProgramDetail) {
     "E4E lead": p.e4e_lead,
     Sessions: p.session_count,
     Registered: d.participants.filter((x) => x.status === "registered").length,
-    "Grant provider": p.grant_provider,
-    "Grant amount": p.grant_amount ?? "",
-    "Grant funds received": p.grant_received ?? "",
-    "Grant outstanding":
-      p.grant_amount !== null && p.grant_received !== null ? Math.max(0, p.grant_amount - p.grant_received) : "",
-    "Grant end date": p.grant_end_date ?? "",
-    "Final report due": p.grant_report_due ?? "",
+    Grant: d.grant ? grantLabel(d.grant) : "",
+    "Grant shared with": d.grant ? d.grant.programs.filter((x) => x.id !== p.id).map((x) => x.name).join(", ") : "",
     Notes: p.notes,
   };
 }
@@ -156,6 +169,13 @@ export async function exportProgramWorkbook(d: ProgramDetail) {
   info.getColumn(1).font = { bold: true };
   info.getColumn(1).width = 16;
   info.getColumn(2).width = 40;
+  if (d.grant) {
+    const gs = wb.addWorksheet("Grant");
+    Object.entries(grantRow(d.grant)).forEach(([k, v]) => gs.addRow([k, v]));
+    gs.getColumn(1).font = { bold: true };
+    gs.getColumn(1).width = 22;
+    gs.getColumn(2).width = 40;
+  }
   addSheet(wb, "Participants", participantRows(d), true);
   addSheet(wb, d.program.type === "cohort" ? "Sessions" : "Workshop day", sessionRows(d), true);
   addSheet(wb, "Attendance grid", attendanceGrid(d));
@@ -163,10 +183,11 @@ export async function exportProgramWorkbook(d: ProgramDetail) {
   await downloadWorkbook(wb, `${slug(d.program.name)}.xlsx`);
 }
 
-export async function exportAllPrograms(all: ProgramDetail[]) {
+export async function exportAllPrograms(all: ProgramDetail[], grants: Grant[]) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "E4E Program Tracker";
   addSheet(wb, "Programs", all.map(programRow));
+  addSheet(wb, "Grants", grants.map(grantRow));
   addSheet(wb, "Participants", all.flatMap(participantRows));
   addSheet(wb, "Sessions", all.flatMap(sessionRows));
   addSheet(wb, "Attendance", all.flatMap(attendanceRows));
